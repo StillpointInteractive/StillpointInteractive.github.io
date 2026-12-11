@@ -1,16 +1,15 @@
 ---
+import data from '../data/content';
+import '../styles/portfolio.css';
+const featured = data.projects.filter(p=>p.visibility === "featured").slice(0,6);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const asset = (path: string) => path.startsWith('/') ? base + path : path;
 ---
-
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="description" content={data.intro}/><title>{data.name} | Game Development Portfolio</title></head><body style={`--accent:${data.accent};--bg:${data.background}`}>
+<header><a class="logo" href="#home">OR<span class="accent">.</span></a><nav aria-label="Main navigation"><a href="#home">Home</a><a href={`${base}/projects/`}>Projects</a><a href="#technical">Technical</a><a href="#about">About</a><a href="#contact">Contact</a></nav></header>
+<main><section class="hero" id="home"><div class="eyebrow">Game development portfolio</div><h1>{data.name}<span class="accent">.</span></h1><h2 class="accent">{data.role}</h2><p>{data.intro}</p><div class="actions"><a class="button" href="#projects">Explore my work ↗</a>{data.cv && <a class="button secondary" href={asset(data.cv)}>View CV</a>}</div></section>
+<div class="strip"><span>01 / C++ & C#</span><span>02 / Unity & Unreal Engine</span><span>03 / Kingston University</span></div>
+<section id="projects"><div class="eyebrow">Selected work</div><h2>Featured projects<span class="accent">.</span></h2><p>Exploring gameplay, intelligent systems and procedural worlds.</p><div class="filters"><button data-filter="all" aria-pressed="true">All projects</button>{[...new Set(featured.map(p=>p.language))].map(l=><button data-filter={l} aria-pressed="false">{l}</button>)}</div><div class="grid">{featured.map((p,i)=><article class="card" data-language={p.language}><a href={`${base}/projects/${p.slug}/`}><div class="thumb">{p.image?<img src={asset(p.image)} alt={p.name}/>:<span aria-hidden="true">0{i+1} / {p.language}</span>}</div></a><div class="body"><div class="eyebrow">{p.category}</div><h3>{p.name}</h3><p>{p.description}</p><span class="tag">{p.engine}</span><span class="tag">{p.language}</span><p><a href={`${base}/projects/${p.slug}/`}>View case study ↗</a></p></div></article>)}</div><div class="actions"><a class="button secondary" href={`${base}/projects/`}>View all projects ↗</a></div></section>
+<section class="alt" id="technical"><div class="eyebrow">Under the hood</div><h2>Technical showcase<span class="accent">.</span></h2><div class="grid">{featured.map(p=><article class="card body"><h3>{p.category}</h3><ul>{p.systems.map(s=><li>{s}</li>)}</ul><a href={`${base}/projects/${p.slug}/`}>Explore project ↗</a></article>)}</div></section>
+<section id="logs"><div class="eyebrow">Development journal</div><h2>Development logs</h2>{data.logs.length ? data.logs.filter(l=>l.published).map(l=><article class="card body"><small>{l.date}</small><h3>{l.title}</h3><p style="white-space:pre-wrap">{l.body}</p></article>) : <p>No published entries yet.</p>}</section><section id="about"><div class="eyebrow">Behind the code</div><h2>About me<span class="accent">.</span></h2><p>{data.about}</p><p>{data.education}</p>{data.skills.map(skill=><span class="tag">{skill}</span>)}{data.cv && <a class="button secondary" href={asset(data.cv)}>View CV</a>}</section></main><footer id="contact"><h2>Let's connect<span class="accent">.</span></h2><p>Open to game development opportunities.</p><nav>{data.github && <a href={data.github}>GitHub</a>}{data.linkedin && <a href={data.linkedin}>LinkedIn</a>}{data.email && <a href={`mailto:${data.email}`}>Email</a>}</nav><small>© {new Date().getFullYear()} {data.name}</small></footer>
+<script>const buttons=document.querySelectorAll<HTMLButtonElement>('[data-filter]');buttons.forEach(b=>b.addEventListener('click',()=>{buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));document.querySelectorAll<HTMLElement>('[data-language]').forEach(c=>c.hidden=b.dataset.filter!=='all'&&c.dataset.language!==b.dataset.filter)}));</script></body></html>
