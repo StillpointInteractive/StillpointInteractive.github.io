@@ -1,0 +1,82 @@
+---
+import data from '../data/content';
+import { mediaUrl, directVideo, bounded } from '../data/media';
+type Project = typeof data.projects[number];
+interface Props { p: Project; index: number; archive?: boolean; }
+const { p, index, archive = false } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const href = `${base}/projects/${p.slug}/`;
+const mode = p.cardMedia || 'image';
+const image = mode !== 'none' ? mediaUrl(p.image, base) : '';
+const video = mode === 'video' ? mediaUrl(p.cardVideo || (directVideo(p.video) ? p.video : ''), base) : '';
+const full = p.cardPlacement === 'full' && Boolean(image || video);
+const both = p.cardPlacement === 'both' && Boolean(image || video);
+const playback = p.cardPlayback || 'hover';
+const blur = bounded(p.cardBlur, 0, 20);
+const dark = bounded(p.cardDark, full || both ? 65 : 0, 90);
+const position = ['center','top','bottom','left','right'].includes(p.cardPosition || '') ? p.cardPosition : 'center';
+const summary = p.cardSummary?.trim() || p.description;
+---
+<article class:list={['card','project-card',{'media-full':full,'media-both':both}]} data-project data-year={p.year} data-engine={p.engine} data-language={p.language} data-type={p.type} data-playback={playback} style={`--media-blur:${blur}px;--media-scale:${1+blur/180};--media-dark:${dark/100};--media-position:${position}`}>
+  {both && <div class="thumb project-thumb project-background" aria-hidden="true">
+    {image && <img class="project-media-image" src={image} alt="" loading="lazy" decoding="async"/>}
+    {video && <video class="project-media-video background-video" data-src={video} muted loop playsinline preload="none" aria-hidden="true"></video>}
+    <div class="media-shade"></div>
+  </div>}
+  <div class="project-visual">
+    <a class="project-visual-link" href={href} aria-label={`View ${p.name} case study`}>
+      <div class="thumb project-thumb">
+        <span class="media-placeholder" aria-hidden="true">{String(index+1).padStart(2,'0')}{p.language ? ` / ${p.language}` : ''}</span>
+        {image && <img class="project-media-image" src={image} alt="" loading="lazy" decoding="async"/>}
+        {video && <video class="project-media-video" data-src={video} muted loop playsinline preload="none" aria-hidden="true"></video>}
+        {(image || video) && <div class="media-shade"></div>}
+      </div>
+    </a>
+    {video && <button type="button" class="media-toggle" aria-label={`Play ${p.name} gameplay`} aria-pressed="false">▶ Play</button>}
+  </div>
+  <div class="body project-body">
+    <div class="eyebrow">{archive ? [p.year,p.type].filter(Boolean).join(' · ') : p.category}</div>
+    <h3>{p.name}</h3>
+    <p class="project-summary">{summary}</p>
+    <div class="project-tags">{p.engine && <span class="tag">{p.engine}</span>}{p.language && <span class="tag">{p.language}</span>}</div>
+    <a class="project-case-link" href={href}>View case study ↗</a>
+  </div>
+</article>
+<script>
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const hover = window.matchMedia('(hover: hover)');
+  document.querySelectorAll<HTMLElement>('.project-card').forEach(card => {
+    card.querySelectorAll<HTMLImageElement>('.project-media-image').forEach(img=>{ const fail=()=>img.hidden=true; img.addEventListener('error',fail); if(img.complete && !img.naturalWidth) fail(); });
+    const v = card.querySelector<HTMLVideoElement>('.project-visual video');
+    const bg = card.querySelector<HTMLVideoElement>('.background-video');
+    const button = card.querySelector<HTMLButtonElement>('.media-toggle');
+    if (!v || !button) return;
+    const mode=card.dataset.playback;
+    let visible=false, hovering=false, manual: boolean|null=null, failed=false;
+    const setButton=(playing:boolean)=>{button.textContent=playing?'Ⅱ Pause':'▶ Play';button.setAttribute('aria-pressed',String(playing));button.setAttribute('aria-label',`${playing?'Pause':'Play'} gameplay`);};
+    const stop=()=>{v.pause();v.classList.remove('is-playing');bg?.pause();bg?.classList.remove('is-playing');setButton(false);};
+    const sync=()=>{if(bg && bg.readyState>=1 && Math.abs(bg.currentTime-v.currentTime)>.25)bg.currentTime=v.currentTime;};
+    const playBackground=()=>{if(!bg)return;if(!bg.getAttribute('src'))bg.src=bg.dataset.src||'';bg.muted=true;sync();bg.play().catch(()=>{});};
+    const update=()=>{
+      const wants=manual ?? (!motion.matches && (mode==='auto' || (mode==='hover' && hover.matches && hovering)));
+      if(!wants || !visible || document.hidden || card.hidden || failed){stop();return;}
+      if(!v.getAttribute('src')) v.src=v.dataset.src || '';
+      v.muted=true;
+      v.play().catch(()=>{if(v.paused){v.classList.remove('is-playing');setButton(false);}});
+    };
+    v.addEventListener('playing',()=>{v.classList.add('is-playing');setButton(true);playBackground();});
+    bg?.addEventListener('playing',()=>{if(v.paused){bg.pause();return;}sync();bg.classList.add('is-playing');});
+    bg?.addEventListener('pause',()=>bg.classList.remove('is-playing'));
+    bg?.addEventListener('error',()=>bg.classList.remove('is-playing'));
+    v.addEventListener('timeupdate',sync);
+    v.addEventListener('waiting',()=>bg?.pause());
+    v.addEventListener('pause',()=>{v.classList.remove('is-playing');bg?.pause();bg?.classList.remove('is-playing');setButton(false);});
+    v.addEventListener('error',()=>{failed=true;stop();button.hidden=true;});
+    button.addEventListener('click',()=>{manual=v.paused;update();});
+    card.addEventListener('mouseenter',()=>{hovering=true;update();});
+    card.addEventListener('mouseleave',()=>{hovering=false;if(mode==='hover')manual=null;update();});
+    const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;update();},{threshold:0.1});io.observe(card);
+    new MutationObserver(update).observe(card,{attributes:true,attributeFilter:['hidden']});
+    document.addEventListener('visibilitychange',update);motion.addEventListener('change',update);
+  });
+</script>
